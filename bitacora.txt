@@ -1,0 +1,106 @@
+Brújula · Asistente de la cohorte 8
+
+Brújula es una aplicación web para responder preguntas informativas sobre horarios, entregas y convivencia de la cohorte 8 de RIWI. La interfaz conserva las vistas de chat, flujo de interacción e IA responsable. El chat ahora puede consultar modelos gratuitos de OpenRouter mediante un backend Node.js.
+
+    Datos de demostración: los horarios, fechas, documentos y respuestas incluidos en este proyecto son ficticios. No representan información confirmada de RIWI. No uses datos reales ni personales para probar la conexión.
+
+Ejecutar en local
+
+Requisito: Node.js 22 o compatible.
+
+    Instala las dependencias:
+
+    npm ci
+
+    Crea tu archivo local de secretos a partir de la plantilla:
+
+    cp .env.example .env
+
+    Abre .env en un editor local y agrega tu clave de OpenRouter en OPENROUTER_API_KEY. No la pegues en el chat, en el navegador ni en un archivo que vayas a subir. .gitignore excluye .env y conserva .env.example sin secretos.
+
+    Inicia el servidor:
+
+    npm run dev
+
+    Abre http://127.0.0.1:3000. No abras index.html directamente como archivo; el chat necesita las rutas /api/models y /api/chat del servidor.
+
+Para iniciar sin el modo de recarga automática, usa npm start.
+Conexión con OpenRouter
+
+    El servidor usa el SDK oficial TypeScript/JavaScript @openrouter/sdk para enviar solicitudes de chat. La clave se lee solo desde process.env.OPENROUTER_API_KEY en el backend.
+    GET /api/models consulta el catálogo actual, pero el selector está limitado a estos tres modelos elegidos. Solo se muestra cada uno mientras su ID termine en :free, acepte texto como entrada, genere texto y tenga pricing.prompt y pricing.completion iguales a cero.
+
+Modelo del selector 	ID de OpenRouter 	Motivo de inclusión
+Google Gemma 4 31B (inicial) 	google/gemma-4-31b-it:free 	Chat de texto; modelo multilingüe según su ficha.
+Baidu ERNIE 5.5 Flash Preview 	baidu/ernie-5.5-flash-preview:free 	Variante gratuita de chat para una segunda familia/proveedor.
+NVIDIA Nemotron 3.5 Super VL 	nvidia/nemotron-3.5-super-vl:free 	Acepta texto y responde con texto; también soporta otras modalidades que esta interfaz no utiliza.
+
+Las tres opciones aparecen con precio cero en OpenRouter al revisar el catálogo el 2 de diciembre de 2026: Gemma, ERNIE y Nemotron. El catálogo puede cambiar. Si una opción desaparece o deja de cumplir los filtros, se oculta; no se reemplaza por otro modelo automáticamente.
+
+    Antes de cada llamada, el backend vuelve a consultar y validar el modelo solicitado. Envía un único model, limita los precios de entrada y salida a cero y desactiva el cambio automático de proveedor. No configura modelos pagados como alternativa; si la variante gratuita falla, la solicitud falla y el chat informa el motivo.
+    Las variantes gratuitas tienen límites de uso y pueden dejar de estar disponibles. OpenRouter documenta actualmente límites de tasa para variantes :free; consulta su catálogo gratuito y límites.
+
+Probar la conexión desde la página
+
+    Configura tu propia clave en .env como se explicó arriba y reinicia npm run dev.
+    Comprueba que el selector muestre opciones gratuitas. Si el catálogo no carga, revisa la conexión a internet y vuelve a cargar la página.
+    Elige google/gemma-4-31b-it:free si aparece. El selector no mostrará más de tres opciones.
+    Envía una pregunta ficticia respaldada por los datos de demostración, por ejemplo: «¿Cuándo es la sesión de IA?».
+    Debes ver una respuesta breve con el documento fuente. Para probar el caso sin respaldo, pregunta por un dato que no esté en los documentos ficticios; Brújula debe decir que no lo encontró.
+
+Si el selector no carga, confirma que la terminal siga mostrando el servidor activo, abre exactamente http://127.0.0.1:3000 y usa Actualizar modelos. El botón de enviar y las sugerencias permanecen desactivados hasta que haya un modelo gratuito seleccionado.
+
+No agregues datos personales a estas pruebas. Sin OPENROUTER_API_KEY, el catálogo puede mostrarse si OpenRouter permite la consulta pública, pero el backend devolverá un aviso de configuración al intentar conversar. La clave no se solicita ni se transmite por esta interfaz.
+Mensajes de error esperados
+Situación 	Mensaje/acción en Brújula
+Falta o no es válida la clave 	Indica configurar OPENROUTER_API_KEY localmente.
+Límite del modelo gratuito (429) 	Indica esperar e intentarlo de nuevo.
+Modelo sin proveedor disponible (404, 503 o sobrecarga) 	Indica que el modelo no está disponible; se puede escoger otra variante gratuita del selector. No cambia a un modelo pagado.
+Falla de conexión o respuesta inesperada 	Muestra un error claro y ofrece reintentar.
+El modelo no devuelve una respuesta con una fuente permitida 	Brújula presenta el estado honesto «No encontré esa información».
+Catálogo vacío o cargado sin modelo inicial 	La página indica elegir una variante disponible o volver a actualizar el catálogo; no envía la pregunta sin selección.
+
+Si el backend devuelve missing_api_key, crea .env desde .env.example, agrega tu clave localmente y reinicia el servidor para que Node la cargue. No compartas el contenido del archivo. OPENROUTER_API_KEY vacía o ausente impide las solicitudes de chat aunque el catálogo sí aparezca.
+Privacidad y límites
+
+    La interfaz aplica protegerDatos() y el backend vuelve a enmascarar correos, celulares colombianos de 10 dígitos que empiezan por 3 y documentos de 6 a 10 dígitos antes de enviar la consulta a OpenRouter.
+    requiereHumano() se aplica en el navegador y se vuelve a aplicar en el backend. Las consultas detectadas sobre notas, salud, dinero, permanencia u otros temas contemplados se derivan a un coach sin llamar al modelo.
+    El servidor escucha solo en 127.0.0.1, no registra preguntas ni respuestas y no entrega la clave al navegador. Para publicar esta app en internet harían falta controles adicionales de acceso, abuso y despliegue seguro; este servidor está preparado para pruebas locales.
+    Aunque la clave permanezca en tu equipo, las consultas no sensibles que sí envíes se procesan por OpenRouter y el proveedor que atienda el modelo. Revisa sus políticas antes de usar datos reales.
+    La respuesta solo se presenta con una fuente si el modelo devuelve exactamente uno de los títulos permitidos en el contexto del proyecto. Esto reduce citas inventadas, pero no garantiza que la respuesta sea correcta: verifica la fuente.
+
+Prompt que usa el servidor
+
+server.js envía al modelo este mensaje de sistema, seguido por el contexto ficticio de demostración y la pregunta protegida:
+
+Eres Brújula, un asistente informativo de la cohorte 8 de RIWI. Responde en español claro y breve, usando exclusivamente el contexto incluido. El contexto es ficticio y solo sirve para esta demostración. No inventes datos ni completes información faltante con conocimiento externo. No tomes decisiones sobre notas, salud, dinero, permanencia o situaciones personales: la aplicación deriva esos temas a un coach antes de llamarte. No repitas identificadores personales. Si la pregunta tiene respuesta respaldada, contesta exactamente con estas dos líneas: "RESPUESTA: <respuesta breve>" y "FUENTE: <título exacto de uno de los documentos del contexto>". Si no hay respaldo suficiente, responde exactamente "NO_ENCONTRADO". No agregues texto antes ni después de ese formato.
+
+El prompt original usado para construir la maqueta en semanas anteriores no está guardado en el repositorio. La propuesta de prompt y los cinco casos para el benchmark de Semana 3 están en docs/semana-3-matriz-proveedores.md; esos materiales siguen identificados como una plantilla para confirmar, no como casos originales del Trayecto 1.
+Estructura del proyecto
+Archivo 	Función
+index.html 	Chat, selector de modelos, controles de estado, flujo de interacción y panel de IA responsable.
+style.css 	Diseño visual y adaptación de componentes. Incluye estilo para el selector gratuito.
+script.js 	Reglas de privacidad y derivación, estados del chat, carga del catálogo y llamadas del navegador a /api/chat. No contiene la API key.
+voz.js 	Dictado y síntesis de voz del navegador. El diálogo de agente de voz todavía requiere los elementos HTML que busca el script.
+server.js 	Backend local Express; filtra el catálogo, valida las peticiones, protege datos, aplica derivación humana y llama a OpenRouter con el SDK oficial.
+package.json, package-lock.json 	Scripts y dependencias fijadas para instalar de forma repetible.
+.env.example 	Plantilla vacía de variables locales, sin secretos.
+.gitignore 	Excluye .env, dependencias instaladas y registros de npm.
+docs/semana-3-matriz-proveedores.md 	Matriz y evidencia de selección de proveedores de Semana 3.
+README.md 	Esta guía de instalación, seguridad, conexión y pruebas.
+Cambios realizados para OpenRouter
+
+    Se agregó server.js y se configuró Node/Express junto con el SDK oficial @openrouter/sdk y dotenv.
+    Se añadieron package.json, package-lock.json, .env.example y reglas de .gitignore para impedir que .env entre al repositorio.
+    Se agregó un selector dinámico con un máximo de tres modelos elegidos. El backend solo presenta esos IDs cuando son :free, compatibles con texto y tienen precios de entrada/salida en cero; el envío y las sugerencias esperan una selección válida.
+    El envío del chat ahora va al backend; conserva el estado de espera, las fuentes permitidas, el estado «no encontré» y la derivación humana.
+    Se agregaron mensajes para clave faltante, límites, modelo sin disponibilidad y problemas de conexión. No se implementó fallback a modelos pagados.
+    Se mantiene la base de conocimiento ficticia y no se agregaron pruebas con datos reales.
+
+Referencias oficiales
+
+    OpenRouter: SDK oficial e inicio rápido
+    OpenRouter: catálogo de modelos y precios
+    OpenRouter: llamada de chat
+    OpenRouter: variante gratuita Gemma 4 31B
+    OpenRouter: catálogo gratuito y límites
